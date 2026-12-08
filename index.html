@@ -250,7 +250,7 @@ const LABELS={unit:"ユニット"};
 const COMMON=["ID","image","title","explain","music"];
 const UC={hiro:["#19c3ff","#222"],lilja:["#ffffff","#222"],tsubame:["#6a3d9a","#fff"],saki:["#ff2d2d","#fff"],gakumasu:["#3a3a3a","#fff"],sena:["#ffc400","#222"],rinami:["#ffa8cf","#222"],mao:["#d9c6f2","#222"],sumika:["#5fbf6a","#222"],temari:["#3f7fe0","#fff"],misuzu:["#8fd8f5","#222"],kotone:["#fff44f","#222"],ume:["#f2542d","#fff"],china:["#ff9100","#222"],kanae:["#c5eec0","#222"],noctchill:["#d9f1fb","#222"],lantica:["#a97fd6","#222"],shhis:["#7fcf8a","#222"],shinycolors:["#7fcdf0","#222"],alstroemeria:["#f6bdd6","#222"],straylight:["#e55a5a","#222"],pjrefrac7ions:["#c4986f","#222"],others:["#ffffff","#222"],illuminationstars:["#ffd500","#222"],cometik:["#2b2b2b","#fff"],houkagoclimaxgirls:["#ff7f11","#222"]};
 const unitColor=u=>UC[String(u||"").toLowerCase().replace(/[\s'’‘:：・]/g,"")];
-const VERSION="1.2",BUILD="20261208-202616";
+const VERSION="1.2",BUILD="20261208-204850";
 const MAX_PLAYERS=6,TA_N=20,TA_MISS_MS=5000,TA_PREVIEW=10000;
 const BOARD_SIZE=96,BW=2716;
 
@@ -875,26 +875,27 @@ set(ref(db,`stamps/${code}/${uid}`),{e:b.dataset.e,t:now(),k:t+Math.random()}).c
 document.querySelectorAll("#stamps .zb").forEach((b,i)=>{b.innerHTML=b.dataset.e+'<small style="opacity:.6;margin-left:3px">'+(i+1)+"</small>";b.title="キー "+(i+1)});
 addEventListener("keydown",e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!/^[1-4]$/.test(e.key)||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||!code||$("room").hidden)return;const b=document.querySelectorAll("#stamps .zb")[+e.key-1];if(b)b.click()});
 
-function recStats(){const g=SV.sg=SV.sg||{},bump=id=>g[id]=g[id]||{n:0,ok:0,ms:0,miss:0,lost:0};
+function recStats(){const g=SV.sg=SV.sg||{},bump=id=>{const e=g[id]=g[id]||{n:0,ok:0,ms:0,miss:0,lost:0},t=songMap[id]&&songMap[id].title;if(t)e.t=t;return e};
 SIM.rounds.forEach(x=>{if(!x.w||!x.card)return;const e=bump(x.card);e.n++;if(x.winners.includes(uid)&&x.dm[uid]!=null){e.ok++;e.ms+=x.dm[uid]}else e.lost++});
 missLog.forEach(id=>{if(id)bump(id).miss++});persist()}
 function showStats(){const g=SV.sg||{},L=Object.entries(g).map(([id,e])=>({id,...e,avg:e.ok?e.ms/e.ok:null}));
 const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
 const b=document.createElement("div");b.style.cssText="background:var(--card);color:var(--fg);border:2px solid var(--line);border-radius:14px;padding:16px;width:min(94vw,560px);max-height:86vh;overflow:auto;text-align:left";
-const T=x=>x==null?"—":(x/1000).toFixed(2)+"秒",nm=id=>esc(songOf(id).title||id);
+const T=x=>x==null?"—":(x/1000).toFixed(2)+"秒",nm=(id,e)=>esc((songMap[id]&&songMap[id].title)||(e&&e.t)||id);
 const tn=L.reduce((a,x)=>a+x.n,0),tok=L.reduce((a,x)=>a+x.ok,0),tms=L.reduce((a,x)=>a+x.ms,0),tmi=L.reduce((a,x)=>a+x.miss,0);
-const sc=x=>x.miss*3+x.lost*2+(x.avg==null?6:x.avg/1000);
-const weak=L.filter(x=>x.miss>0||x.lost>0||(x.avg!=null&&x.avg>=3000)).sort((a,c)=>sc(c)-sc(a)).slice(0,5);
-let sp=L.filter(x=>x.miss===0&&x.lost===0&&x.ok>=1);const sp2=sp.filter(x=>x.n>=2);if(sp2.length>=3)sp=sp2;sp=sp.sort((a,c)=>a.avg-c.avg).slice(0,5);
+const sc=x=>x.miss*3+(x.avg==null?6:x.avg/1000);
+const weak=L.filter(x=>x.miss>0||(x.avg!=null&&x.avg>=3000)).sort((a,c)=>sc(c)-sc(a)).slice(0,5);
+let sp=L.filter(x=>x.miss===0&&x.ok>=1);const sp2=sp.filter(x=>x.ok>=2);if(sp2.length>=3)sp=sp2;sp=sp.sort((a,c)=>a.avg-c.avg).slice(0,5);
 const li=(l,f)=>l.length?'<ol style="margin:4px 0;padding-left:22px;font-size:14px;line-height:1.7">'+l.map(f).join("")+"</ol>":'<p style="font-size:13px;color:var(--mut)">まだデータが足りません</p>';
-b.innerHTML='<h3 style="margin:0 0 6px">📊 あなたの統計</h3>'+(tn?'<div style="font-size:14px;line-height:1.7;padding:8px 10px;border-radius:10px;background:rgba(128,128,128,.12)">記録した問題：'+tn+'問（'+L.length+'曲）<br>取得率：'+Math.round(tok/tn*100)+'%　平均タイム：'+T(tok?tms/tok:null)+'<br>お手つき：'+tmi+'回</div>'
-+'<div style="font-weight:800;margin:12px 0 2px">😵 苦手な曲</div><div style="font-size:12px;color:var(--mut)">お手つき・取られた・取得が遅い曲</div>'+li(weak,x=>'<li>'+nm(x.id)+'<br><small>お手つき'+x.miss+'回 ／ 取られた'+x.lost+'回 ／ 平均'+T(x.avg)+'（'+x.n+'問）</small></li>')
-+'<div style="font-weight:800;margin:12px 0 2px">😎 得意な曲</div><div style="font-size:12px;color:var(--mut)">お手つきなし・すべて取得・速い順</div>'+li(sp,x=>'<li>'+nm(x.id)+'<br><small>平均'+T(x.avg)+'（'+x.n+'問すべて取得）</small></li>'):'<p>まだデータがありません。ゲームを1回遊ぶと、ここに統計が出ます。</p>')
+b.innerHTML='<h3 style="margin:0 0 6px">📊 あなたの統計</h3>'+(tn?'<div style="font-size:14px;line-height:1.7;padding:8px 10px;border-radius:10px;background:rgba(128,128,128,.12)">総取得札数：'+tok+'枚<br>お手つき：'+tmi+'回</div>'
++'<div style="font-weight:800;margin:12px 0 2px">😵 苦手な曲</div><div style="font-size:12px;color:var(--mut)">お手つきが多い・取得に時間がかかる曲</div>'+li(weak,x=>'<li>'+nm(x.id,x)+'<br><small>お手つき'+x.miss+'回 ／ 平均'+T(x.avg)+'（取得'+x.ok+'枚）</small></li>')
++'<div style="font-weight:800;margin:12px 0 2px">😎 得意な曲</div><div style="font-size:12px;color:var(--mut)">お手つきなし・取得が速い順</div>'+li(sp,x=>'<li>'+nm(x.id,x)+'<br><small>平均'+T(x.avg)+'（取得'+x.ok+'枚）</small></li>'):'<p>まだデータがありません。ゲームを1回遊ぶと、ここに統計が出ます。</p>')
 +'<div class="center" style="margin-top:12px"><button class="main" id="stx">閉じる</button></div>';
 o.appendChild(b);document.body.appendChild(o);o.onclick=e=>{if(e.target===o||e.target.id==="stx")o.remove()}}
-let lastUO=0;
+let lastUO=0;const UO_ENABLED=false; // UOボタンを出すときは true にする
+
 function uoFx(name){const d=document.createElement("div");d.className="uofx";let h="";for(let i=0;i<14;i++)h+='<i style="left:'+(4+i*7)+'%;animation-delay:'+(Math.random()*.6).toFixed(2)+'s"></i>';d.innerHTML=h+'<b>'+esc(name||"誰か")+' がUOを折った！</b>';document.body.appendChild(d);setTimeout(()=>d.remove(),4200)}
-function uoBtn(){let b=$("uobtn");const show=!!code&&!(room&&room.ta)&&gachaOpen();if(!b){b=document.createElement("button");b.id="uobtn";b.className="zb2";b.textContent="🟠UO 🪙1";b.title="ウルトラオレンジを折る（1コイン）";
+function uoBtn(){let b=$("uobtn");const show=UO_ENABLED&&!!code&&!(room&&room.ta)&&gachaOpen();if(!b){b=document.createElement("button");b.id="uobtn";b.className="zb2";b.textContent="🟠UO 🪙1";b.title="ウルトラオレンジを折る（1コイン）";
 b.style.cssText="padding:4px 10px;border-radius:99px;border:2px solid #e8742a;background:#ff8a1f;color:#222;font-weight:800;cursor:pointer";
 b.onclick=()=>{const t=Date.now();if(t-lastUO<4500)return;if((SV.coins||0)<1){toast("🪙 コインが足りません");return}
 lastUO=t;SV.coins-=1;SV.st.uo=(+SV.st.uo||0)+1;persist();set(ref(db,`stamps/${code}/${uid}`),{e:"UO",t:now(),k:t+Math.random()}).catch(()=>{});b.textContent="🟠UO 🪙"+SV.coins;setTimeout(()=>{b.textContent="🟠UO 🪙1"},4500)};$("stamps").appendChild(b)}b.hidden=!show}
