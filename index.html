@@ -250,7 +250,7 @@ const LABELS={unit:"ユニット"};
 const COMMON=["ID","image","title","explain","music"];
 const UC={hiro:["#19c3ff","#222"],lilja:["#ffffff","#222"],tsubame:["#6a3d9a","#fff"],saki:["#ff2d2d","#fff"],gakumasu:["#3a3a3a","#fff"],sena:["#ffc400","#222"],rinami:["#ffa8cf","#222"],mao:["#d9c6f2","#222"],sumika:["#5fbf6a","#222"],temari:["#3f7fe0","#fff"],misuzu:["#8fd8f5","#222"],kotone:["#fff44f","#222"],ume:["#f2542d","#fff"],china:["#ff9100","#222"],kanae:["#c5eec0","#222"],noctchill:["#d9f1fb","#222"],lantica:["#a97fd6","#222"],shhis:["#7fcf8a","#222"],shinycolors:["#7fcdf0","#222"],alstroemeria:["#f6bdd6","#222"],straylight:["#e55a5a","#222"],pjrefrac7ions:["#c4986f","#222"],others:["#ffffff","#222"],illuminationstars:["#ffd500","#222"],cometik:["#2b2b2b","#fff"],houkagoclimaxgirls:["#ff7f11","#222"]};
 const unitColor=u=>UC[String(u||"").toLowerCase().replace(/[\s'’‘:：・]/g,"")];
-const VERSION="1.2",BUILD="20261208-204850";
+const VERSION="1.2",BUILD="20261208-205617";
 const MAX_PLAYERS=6,TA_N=20,TA_MISS_MS=5000,TA_PREVIEW=10000;
 const BOARD_SIZE=96,BW=2716;
 
@@ -358,7 +358,7 @@ const kz=(room.kira||[]).includes(room.quiz[r])?" ✨キラ札！+2点":"";const
 }
 if(room.state==="playing"&&w){updReview(r);checkClose(r,w);roundSkillFx(r);if(room.host===uid&&advancedRound!==r&&Object.values(room.players||{}).filter(p=>!p.off).every(p=>p.ok===r)){advancedRound=r;advance()}}
 if(room.state==="lobby"&&room.ta)$("st").textContent="⏱ タイムアタック準備中…";else if(room.state==="lobby")$("st").textContent="参加者を待っています。合言葉を友達に伝えてください（出題数: "+room.quiz.length+"）✨光る札(キラ札)は2点　スタート後に盤面を20秒間見られます";
-if(room.state==="ended"){stop();$("review").hidden=true;$("st").textContent="🏁 終了！";if(!resultShown){resultShown=true;try{recStats()}catch(e){}if(room.ta)showTA();else{awardCoins();showResults()}}}}
+if(room.state==="ended"){stop();$("review").hidden=true;$("st").textContent="🏁 終了！";if(!resultShown){resultShown=true;try{recStats()}catch(e){}if(room.ta){taCoins();showTA()}else{awardCoins();showResults()}}}}
 function advance(){const r=room.round+1;update(ref(db,"rooms/"+code),r>=room.quiz.length?{state:"ended"}:{round:r,startAt:now()+3200})}
 
 function src(c){const f=c.music||(c.ID?c.ID+".mp3":"");return f?(/^https?:/.test(f)?f:AUDIO_DIR+f):""}
@@ -860,6 +860,7 @@ const TAGS={passive:["パッシブ","#1e88e5"],active:["アクティブ","#e5522
 const descHtml=(c,t)=>{t=String(t||"");
 return esc(t).replace(/\\n|\r?\n/g,"<br>").replace(/（(パッシブ|アクティブ|自動発動)）/g,(m,k)=>{const x=Object.values(TAGS).find(y=>y[0]===k);return`<span class="tg" style="color:${x[1]}">${m}</span>`})};
 const tagHtml=c=>{return"";const t=TAGS[ABIL[c.ability].t];return`<span class="tg" style="color:${t[1]}">（${t[0]}）</span>`};
+function taCoins(){if(coinGiven===code)return;coinGiven=code;lastGain=COIN_REWARD;SV.coins+=lastGain;SV.st.games=(+SV.st.games||0)+1;lastAch=[];persist();renderHome()}
 function awardCoins(){if(coinGiven===code)return;coinGiven=code;const pt={...SIM.tot};Object.entries(bonusResult().pts).forEach(([id,p])=>pt[id]=(pt[id]||0)+p);
 const mine=pt[uid]||0,top=Math.max(0,...Object.values(pt));lastGain=COIN_REWARD;SV.coins+=lastGain;
 try{const me=(room.players||{})[uid]||{},R=SIM.rounds,mr=R.filter(x=>x.winners.includes(uid)),n=mr.length,miss=me.miss||0;let cur=0,mx=0;R.forEach(x=>{cur=x.winners.includes(uid)?cur+1:0;mx=Math.max(mx,cur)});
@@ -878,10 +879,14 @@ addEventListener("keydown",e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!/^[
 function recStats(){const g=SV.sg=SV.sg||{},bump=id=>{const e=g[id]=g[id]||{n:0,ok:0,ms:0,miss:0,lost:0},t=songMap[id]&&songMap[id].title;if(t)e.t=t;return e};
 SIM.rounds.forEach(x=>{if(!x.w||!x.card)return;const e=bump(x.card);e.n++;if(x.winners.includes(uid)&&x.dm[uid]!=null){e.ok++;e.ms+=x.dm[uid]}else e.lost++});
 missLog.forEach(id=>{if(id)bump(id).miss++});persist()}
-function showStats(){const g=SV.sg||{},L=Object.entries(g).map(([id,e])=>({id,...e,avg:e.ok?e.ms/e.ok:null}));
+let titleCache=null;
+async function loadTitles(){if(titleCache)return titleCache;const m={};
+await Promise.all(["gakumas","shiny"].filter(k=>SOURCES[k]).map(async k=>{try{parseCSV(await (await fetch(SOURCES[k])).text()).forEach(x=>{if(x.ID)m[x.ID]=x.title})}catch(e){}}));
+if(Object.keys(m).length)titleCache=m;return m}
+async function showStats(){const TM=await loadTitles();const g=SV.sg||{},L=Object.entries(g).map(([id,e])=>({id,...e,avg:e.ok?e.ms/e.ok:null}));
 const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
 const b=document.createElement("div");b.style.cssText="background:var(--card);color:var(--fg);border:2px solid var(--line);border-radius:14px;padding:16px;width:min(94vw,560px);max-height:86vh;overflow:auto;text-align:left";
-const T=x=>x==null?"—":(x/1000).toFixed(2)+"秒",nm=(id,e)=>esc((songMap[id]&&songMap[id].title)||(e&&e.t)||id);
+const T=x=>x==null?"—":(x/1000).toFixed(2)+"秒",nm=(id,e)=>esc((songMap[id]&&songMap[id].title)||TM[id]||(e&&e.t)||id);
 const tn=L.reduce((a,x)=>a+x.n,0),tok=L.reduce((a,x)=>a+x.ok,0),tms=L.reduce((a,x)=>a+x.ms,0),tmi=L.reduce((a,x)=>a+x.miss,0);
 const sc=x=>x.miss*3+(x.avg==null?6:x.avg/1000);
 const weak=L.filter(x=>x.miss>0||(x.avg!=null&&x.avg>=3000)).sort((a,c)=>sc(c)-sc(a)).slice(0,5);
@@ -967,7 +972,7 @@ if(!prev||total<prev.ms){SV.tb=SV.tb||{};SV.tb[m]={ms:total,rt,miss,ds:per,t:Dat
 const rb=$("rbox");rb.className="noanim";
 rb.innerHTML=`<h2 style="margin:0 0 8px">⏱ タイムアタック結果</h2><div style="font-size:42px;font-weight:800;margin:6px 0">${fmtT(total)}</div>${diffH}
 <div style="font-size:14px;line-height:1.7">反応タイム合計：${fmtT(rt)}（${n}問）<br>🙈 お手つき：${miss}回 → +${fmtT(miss*TA_MISS_MS)}<br>⚡ 最速：${fmtT(fast)}　🐢 最遅：${fmtT(slow)}</div>
-<div id="tarank" style="margin-top:10px">ランキングに登録中…</div>
+${coinLine()}<div id="tarank" style="margin-top:10px">ランキングに登録中…</div>
 <div class="center" style="margin-top:12px"><button class="main" id="rclose">盤面を見る</button> <button class="main" id="rtop">トップへ</button></div>`;
 $("rclose").onclick=()=>{$("result").hidden=true};$("rtop").onclick=()=>location.reload();$("result").hidden=false;sting();confetti(60,true);
 if(!SV.sp.ta){SV.sp=SV.sp||{};SV.sp.ta=1;persist();const nc=chars.find(c=>tierOf(c)===3);if(nc&&!owned(nc.ID))toast("🎁 トップ画面に戻ると新キャラが開放されます")}
